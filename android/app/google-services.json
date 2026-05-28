@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "641750884132",
+    "project_id": "bdcrudcafeteria",
+    "storage_bucket": "bdcrudcafeteria.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:641750884132:android:6350692fec12fd27a4ddb1",
+        "android_client_info": {
+          "package_name": "com.example.crud_cafeteria"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAj7TP5gqSMja1bTTmvA1g42nDVTUM56Ig"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
