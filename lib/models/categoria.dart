@@ -1,21 +1,18 @@
 class Categoria {
   final String id;
   final String nombre;
-  final String? urlIcono;
-  final String? descripcion;
+  final bool? activo;  // ✅ Nuevo campo: nullable para compatibilidad
 
-  Categoria({required this.id, required this.nombre, this.urlIcono, this.descripcion});
+  Categoria({required this.id, required this.nombre, this.activo = true});
 
   factory Categoria.fromMap(String id, Map<String, dynamic> map) => Categoria(
     id: id,
     nombre: map['nombre'] ?? '',
-    urlIcono: map['url_icono'],
-    descripcion: map['descripcion'],
+    activo: map['activo'] ?? true,  // ✅ Por defecto: activo
   );
 
   Map<String, dynamic> toMap() => {
     'nombre': nombre,
-    'url_icono': urlIcono,
-    'descripcion': descripcion,
+    'activo': activo,  // ✅ Incluir en Firestore
   };
 }

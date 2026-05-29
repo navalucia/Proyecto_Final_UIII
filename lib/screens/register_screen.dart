@@ -1,48 +1,141 @@
 import 'package:flutter/material.dart';
-import '../services/auth_service.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../theme/app_theme.dart';
 import '../widgets/web_image.dart';
+import 'login_screen.dart';
+import 'home_menu_screen.dart';
+import 'admin_dashboard_screen.dart';
 
+// ============================================================================
+// WIDGET PRINCIPAL
+// ============================================================================
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
-  @override State<RegisterScreen> createState() => _RegisterScreenState();
+  @override
+  State<RegisterScreen> createState() => _RegisterScreenState();
 }
 
+// ============================================================================
+// ESTADO DEL WIDGET
+// ============================================================================
 class _RegisterScreenState extends State<RegisterScreen> {
+  
+  // 🔹 Controllers del formulario
   final _formKey = GlobalKey<FormState>();
-  final _nombre = TextEditingController();
-  final _email = TextEditingController();
-  final _pass = TextEditingController();
-  final _confirm = TextEditingController();
-  final _telefono = TextEditingController();
-  final _urlFoto = TextEditingController();
-  final _auth = AuthService();
-  bool _loading = false, _obscurePass = true, _obscureConfirm = true;
+  final _nombreCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
+  final _passCtrl = TextEditingController();
+  final _confirmCtrl = TextEditingController();
+  final _telefonoCtrl = TextEditingController();
+  final _urlFotoCtrl = TextEditingController();
 
+  // 🔹 Estado de la UI
+  bool _loading = false;
+  bool _obscurePass = true;
+  bool _obscureConfirm = true;
+
+  // 🔹 Limpiar recursos
+  @override
+  void dispose() {
+    _nombreCtrl.dispose();
+    _emailCtrl.dispose();
+    _passCtrl.dispose();
+    _confirmCtrl.dispose();
+    _telefonoCtrl.dispose();
+    _urlFotoCtrl.dispose();
+    super.dispose();
+  } // ← ✅ CIERRE DE dispose()
+
+  // ============================================================================
+  // MÉTODO DE REGISTRO
+  // ============================================================================
   Future<void> _register() async {
     if (!_formKey.currentState!.validate()) return;
-    if (_pass.text != _confirm.text) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('❌ Las contraseñas no coinciden'), backgroundColor: Colors.red));
+    
+    if (_passCtrl.text != _confirmCtrl.text) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('❌ Contraseñas no coinciden'), backgroundColor: Colors.red),
+      );
       return;
     }
+
     setState(() => _loading = true);
+
     try {
-      await _auth.register(_email.text.trim(), _pass.text, _nombre.text.trim(), _telefono.text.trim(), urlFoto: _urlFoto.text.trim().isEmpty ? null : _urlFoto.text.trim());
+      // 1. Crear en Firebase Auth
+      final cred = await FirebaseAuth.instance.createUserWithEmailAndPassword(
+        email: _emailCtrl.text.trim(),
+        password: _passCtrl.text,
+      );
+
+      // 2. Verificar si es admin
+      final email = _emailCtrl.text.trim().toLowerCase();
+      final isAdmin = email == 'cafe123456@gmail.com';
+
+      // 3. Guardar en Firestore
+      await FirebaseFirestore.instance.collection('usuarios').doc(cred.user!.uid).set({
+        'nombre': _nombreCtrl.text.trim(),
+        'email': email,
+        'telefono': _telefonoCtrl.text.trim(),
+        'url_foto': _urlFotoCtrl.text.trim().isEmpty ? null : _urlFotoCtrl.text.trim(),
+        'rol': isAdmin ? 'admin' : 'cliente',
+        'fecha_registro': FieldValue.serverTimestamp(),
+      });
+
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✅ Registro exitoso'), backgroundColor: AppTheme.cafeMedio));
-      Navigator.pop(context);
+
+      // 4. Mensaje de éxito
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('✅ Registro exitoso'), backgroundColor: AppTheme.cafeMedio),
+      );
+
+      // 5. Redirección
+      if (isAdmin) {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
+          (route) => false,
+        );
+      } else {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const HomeMenuScreen()),
+          (route) => false,
+        );
+      }
+      
+    } on FirebaseAuthException catch (e) {
+      String msg = '❌ ${e.code}';
+      if (e.code == 'weak-password') msg = '❌ Contraseña muy débil';
+      if (e.code == 'email-already-in-use') msg = '❌ Email ya registrado';
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(msg), backgroundColor: Colors.red),
+        );
+      }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('❌ ${e.toString().replaceAll('FirebaseAuth:', '').trim()}'), backgroundColor: Colors.red));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('❌ ${e.toString()}'), backgroundColor: Colors.red),
+        );
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
-  }
+  } // ← ✅ CIERRE DE _register()
 
+  // ============================================================================
+  // CONSTRUCTOR DE UI
+  // ============================================================================
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.cafeFondo,
-      appBar: AppBar(title: const Text('Crear Cuenta')),
+      appBar: AppBar(
+        title: const Text('Crear Cuenta'),
+        leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.pop(context)),
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: AppTheme.cafeMedio))
           : SingleChildScrollView(
@@ -52,31 +145,99 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Center(child: Column(children: [
-                      CircleAvatar(radius: 40, backgroundColor: AppTheme.cafeCrema, child: WebImage(url: _urlFoto.text, width: 80, height: 80, placeholderIcon: Icons.person)),
-                      const SizedBox(height: 8),
-                      Text('URL de foto (opcional)', style: TextStyle(fontSize: 12, color: Colors.grey[600])),
-                    ])),
+                    // 👤 Foto de perfil
+                    Center(
+                      child: CircleAvatar(
+                        radius: 40,
+                        backgroundColor: AppTheme.cafeCrema,
+                        child: WebImage(url: _urlFotoCtrl.text, width: 80, height: 80, placeholderIcon: Icons.person),
+                      ),
+                    ),
                     const SizedBox(height: 16),
-                    TextFormField(controller: _urlFoto, decoration: InputDecoration(labelText: 'URL Imagen', prefixIcon: const Icon(Icons.image), border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))), keyboardType: TextInputType.url),
-                    const SizedBox(height: 12),
-                    TextFormField(controller: _nombre, decoration: InputDecoration(labelText: 'Nombre', prefixIcon: const Icon(Icons.person), border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))), validator: (v) => v!.isEmpty ? 'Requerido' : null),
-                    const SizedBox(height: 12),
-                    TextFormField(controller: _email, decoration: InputDecoration(labelText: 'Correo', prefixIcon: const Icon(Icons.email), border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))), keyboardType: TextInputType.emailAddress, validator: (v) => v!.isEmpty || !v.contains('@') ? 'Correo inválido' : null),
-                    const SizedBox(height: 12),
-                    TextFormField(controller: _telefono, decoration: InputDecoration(labelText: 'Teléfono', prefixIcon: const Icon(Icons.phone), border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))), keyboardType: TextInputType.phone, validator: (v) => v!.isEmpty ? 'Requerido' : null),
-                    const SizedBox(height: 12),
-                    TextFormField(controller: _pass, decoration: InputDecoration(labelText: 'Contraseña', prefixIcon: const Icon(Icons.lock), suffixIcon: IconButton(icon: Icon(_obscurePass ? Icons.visibility : Icons.visibility_off), onPressed: () => setState(() => _obscurePass = !_obscurePass))), obscureText: _obscurePass, validator: (v) => v!.length < 6 ? 'Mínimo 6 caracteres' : null),
-                    const SizedBox(height: 12),
-                    TextFormField(controller: _confirm, decoration: InputDecoration(labelText: 'Confirmar', prefixIcon: const Icon(Icons.lock_outline), suffixIcon: IconButton(icon: Icon(_obscureConfirm ? Icons.visibility : Icons.visibility_off), onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm))), obscureText: _obscureConfirm, validator: (v) => v!.isEmpty ? 'Requerido' : null),
-                    const SizedBox(height: 24),
-                    ElevatedButton.icon(onPressed: _register, icon: const Icon(Icons.person_add), label: const Text('Registrarse')),
-                    const SizedBox(height: 16),
-                    TextButton(onPressed: () => Navigator.pop(context), child: const Text('¿Ya tienes cuenta? Inicia sesión', style: TextStyle(color: AppTheme.cafeMedio))),
-                  ],
-                ),
-              ),
-            ),
+
+                    // 📝 Campos del formulario
+                    _field('URL Foto', Icons.image, _urlFotoCtrl, TextInputType.url),
+                    _spacer(),
+                    _field('Nombre *', Icons.person, _nombreCtrl),
+                    _spacer(),
+                    _field('Email *', Icons.email, _emailCtrl, TextInputType.emailAddress),
+                    _spacer(),
+                    _field('Teléfono *', Icons.phone, _telefonoCtrl, TextInputType.phone),
+                    _spacer(),
+                    _fieldPass('Contraseña *', Icons.lock, _passCtrl, _obscurePass, (v) => setState(() => _obscurePass = v)),
+                    _spacer(),
+                    _fieldPass('Confirmar *', Icons.lock_outline, _confirmCtrl, _obscureConfirm, (v) => setState(() => _obscureConfirm = v)),
+                    _spacer(),
+
+                    // ✅ Botón Registrarse
+                    ElevatedButton.icon(
+                      onPressed: _loading ? null : _register,
+                      icon: const Icon(Icons.person_add),
+                      label: const Text('Registrarse'),
+                    ),
+                    _spacer(),
+
+                    // 🔗 Ir a Login
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Text('¿Ya tienes cuenta? '),
+                        TextButton(
+                          onPressed: () => Navigator.pushReplacement(
+                            context,
+                            MaterialPageRoute(builder: (_) => const LoginScreen()),
+                          ),
+                          child: const Text('Iniciar sesión', style: TextStyle(color: AppTheme.cafeMedio, fontWeight: FontWeight.bold)),
+                        ),
+                      ],
+                    ),
+                  ], // ← ✅ CIERRE DE children[]
+                ), // ← ✅ CIERRE DE Column
+              ), // ← ✅ CIERRE DE Form
+            ), // ← ✅ CIERRE DE SingleChildScrollView/Center
+    ); // ← ✅ CIERRE DE Scaffold
+  } // ← ✅ CIERRE DE build()
+
+  // ============================================================================
+  // HELPERS DE UI
+  // ============================================================================
+  
+  Widget _spacer() => const SizedBox(height: 12);
+
+  Widget _field(String label, IconData icon, TextEditingController ctrl, [TextInputType? type]) {
+    return TextFormField(
+      controller: ctrl,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon, color: AppTheme.cafeMedio),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+        filled: true,
+        fillColor: Colors.white,
+      ),
+      keyboardType: type,
+      validator: (v) => v!.trim().isEmpty ? 'Requerido' : null,
     );
   }
-}
+
+  Widget _fieldPass(String label, IconData icon, TextEditingController ctrl, bool obscure, ValueChanged<bool> onToggle) {
+    return TextFormField(
+      controller: ctrl,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon, color: AppTheme.cafeMedio),
+        suffixIcon: IconButton(
+          icon: Icon(obscure ? Icons.visibility : Icons.visibility_off, color: AppTheme.cafeMedio),
+          onPressed: () => onToggle(!obscure),
+        ),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+        filled: true,
+        fillColor: Colors.white,
+      ),
+      obscureText: obscure,
+      validator: (v) => v!.length < 6 ? 'Mínimo 6 caracteres' : null,
+    );
+  }
+} // ← ✅ CIERRE DE _RegisterScreenState
+// ============================================================================
+// FIN DEL ARCHIVO
+// ============================================================================

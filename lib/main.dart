@@ -5,6 +5,7 @@ import 'theme/app_theme.dart';
 import 'screens/login_screen.dart';
 import 'screens/home_menu_screen.dart';
 import 'screens/admin_dashboard_screen.dart';
+// ✅ ELIMINADA: import 'screens/test_permissions.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,14 +19,15 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: '☕ Cafetería App',
+      title: '☕ Cafetería',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
+      theme: AppTheme.adminTheme,
       initialRoute: '/login',
       routes: {
         '/login': (_) => const LoginScreen(),
-        '/home': (_) =>  const HomeMenuScreen(),
+        '/home': (_) => const HomeMenuScreen(),
         '/admin': (_) => const AdminDashboardScreen(),
+        // ✅ ELIMINADA: '/test_permissions': (_) => TestPermissionsScreen(),
       },
     );
   }
